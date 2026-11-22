@@ -124,7 +124,7 @@
 		<description>Test archive integrity</description>
 		<range>*</range>
 		<patterns
-        >*.7z;*.7Z;*.zip;*.ZIP;*.rar;*.RAR;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
+        >*.7z;*.7Z;*.zip;*.ZIP;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
 		<other-files />
 	</action>
 	<action>
@@ -136,7 +136,7 @@
 		<description>Open PeaZip extraction interface</description>
 		<range>*</range>
 		<patterns
-        >*.7z;*.7Z;*.zip;*.ZIP;*.rar;*.RAR;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
+        >*.7z;*.7Z;*.zip;*.ZIP;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
 		<other-files />
 	</action>
 	<action>
@@ -148,7 +148,7 @@
 		<description>Extract archive(s) into the current directory</description>
 		<range>*</range>
 		<patterns
-        >*.7z;*.7Z;*.zip;*.ZIP;*.rar;*.RAR;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
+        >*.7z;*.7Z;*.zip;*.ZIP;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
 		<other-files />
 	</action>
 	<action>
@@ -160,7 +160,7 @@
 		<description>Extract here using PeaZip folder policy</description>
 		<range>*</range>
 		<patterns
-        >*.7z;*.7Z;*.zip;*.ZIP;*.rar;*.RAR;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
+        >*.7z;*.7Z;*.zip;*.ZIP;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
 		<other-files />
 	</action>
 	<action>
@@ -172,7 +172,40 @@
 		<description>Always extract into a new folder</description>
 		<range>*</range>
 		<patterns
-        >*.7z;*.7Z;*.zip;*.ZIP;*.rar;*.RAR;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
+        >*.7z;*.7Z;*.zip;*.ZIP;*.tar;*.TAR;*.gz;*.GZ;*.bz2;*.BZ2;*.xz;*.XZ;*.zst;*.ZST;*.iso;*.ISO</patterns>
+		<other-files />
+	</action>
+	<action>
+		<icon>peazip</icon>
+		<name>Extract RAR here</name>
+		<submenu>PeaZip → Extract</submenu>
+		<unique-id>1791836280000000-17</unique-id>
+		<command>bash -c '"$HOME/.local/bin/thunar-unrar.sh" here "$@"' -- %F</command>
+		<description>Extract RAR into the current directory (unrar)</description>
+		<range>*</range>
+		<patterns>*.rar;*.RAR</patterns>
+		<other-files />
+	</action>
+	<action>
+		<icon>peazip</icon>
+		<name>Extract RAR to directory...</name>
+		<submenu>PeaZip → Extract</submenu>
+		<unique-id>1791836280000000-18</unique-id>
+		<command>bash -c '"$HOME/.local/bin/thunar-unrar.sh" pick "$@"' -- %F</command>
+		<description>Choose a directory to extract the RAR into (unrar)</description>
+		<range>*</range>
+		<patterns>*.rar;*.RAR</patterns>
+		<other-files />
+	</action>
+	<action>
+		<icon>peazip</icon>
+		<name>Test RAR</name>
+		<submenu>PeaZip → Extract</submenu>
+		<unique-id>1791836280000000-19</unique-id>
+		<command>foot -e bash -c 'for f; do unrar t "$f"; done; read -rp "Done. Enter to close"' -- %F</command>
+		<description>Test RAR integrity (unrar)</description>
+		<range>*</range>
+		<patterns>*.rar;*.RAR</patterns>
 		<other-files />
 	</action>
 	<action>
@@ -214,7 +247,7 @@
 		<icon>document-scan</icon>
 		<name>Scan with gdu</name>
 		<submenu>Tools</submenu>
-		<unique-id>1791836280000000-6</unique-id>
+		<unique-id>1791836280000000-20</unique-id>
 		<command>foot --working-directory=%f gdu</command>
 		<description>Scan storage usage in the selected directory with gdu</description>
 		<range>*</range>
