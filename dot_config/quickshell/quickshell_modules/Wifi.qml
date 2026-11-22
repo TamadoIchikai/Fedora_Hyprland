@@ -86,6 +86,9 @@ Scope {
     // and membership only change on snapshotNetworks(): open, rescan done,
     // Wi-Fi switched, connection change, forget.
     property var networks: []
+    // Opening shows only the connected network (no scan on open); a rescan
+    // in this session of the menu lists all the networks it found.
+    property bool showAllNetworks: false
 
     function snapshotNetworks(): void {
         if (!wifiDevice || !Networking.wifiEnabled) {
@@ -93,7 +96,7 @@ Scope {
             return;
         }
         networks = wifiDevice.networks.values
-            .filter(n => n.name !== "")
+            .filter(n => n.name !== "" && (showAllNetworks || n.connected))
             .sort((a, b) => (b.connected - a.connected)
                 || (b.known - a.known)
                 || (b.signalStrength - a.signalStrength)
@@ -378,6 +381,7 @@ Scope {
         interval: 3000
         onTriggered: {
             root.rescanning = false;
+            root.showAllNetworks = true;
             root.snapshotNetworks();
             if (root.wifiDevice)
                 root.wifiDevice.scannerEnabled = false;
@@ -523,10 +527,11 @@ Scope {
         query = "";
         selIndex = -1;
         failed = {};
-        // Cached list right away, then one scan; after that only manual rescans.
+        // Connected network only, no scan on open: scans are manual (refresh
+        // button / "Rescan networks") or when Wi-Fi is switched on.
+        showAllNetworks = false;
         snapshotNetworks();
         open = true;
-        rescan();
     }
 
     function close(): void {
@@ -661,8 +666,8 @@ Scope {
         function rescan(): void { root.rescan(); }
     }
 
-    // No continuous scanner (scannerEnabled stays off): one `nmcli` rescan per
-    // open plus manual ones, so the list doesn't change under the cursor.
+    // No continuous scanner (scannerEnabled stays off) and no scan on open:
+    // only manual rescans, so the list doesn't change under the cursor.
 
     // A row: icon | name | detail column | optional trash button.
     component NetRow: Rectangle {
