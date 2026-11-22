@@ -686,6 +686,32 @@ hl.window_rule({
     },
 })
 
+hl.window_rule({
+    name = "Thunar create folder ",
+    match = {
+        class = [[(?i)^thunar$]],
+        title = [[Create New Folder]],
+    },
+    float = true,
+    move = {
+        "cursor_x-(window_w*0.5)",
+        "cursor_y-(window_h*0.5)",
+    },
+})
+
+hl.window_rule({
+    name = "Thunar create empty doc",
+    match = {
+        class = [[(?i)^thunar$]],
+        title = [[New Empty File...]],
+    },
+    float = true,
+    move = {
+        "cursor_x-(window_w*0.5)",
+        "cursor_y-(window_h*0.5)",
+    },
+})
+
 -- Bitwarden extension popup
 hl.window_rule({
     name  = "vivaldi-bitwarden-popups",
