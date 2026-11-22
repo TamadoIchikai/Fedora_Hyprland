@@ -72,7 +72,7 @@ ZEN_TIMEOUT="${UPDATE_CHECK_ZEN_TIMEOUT:-20}"
 DNF_TIMEOUT="${UPDATE_CHECK_DNF_TIMEOUT:-90}"
 DNF_CACHE_TIMEOUT="${UPDATE_CHECK_DNF_CACHE_TIMEOUT:-15}"
 FLATPAK_TIMEOUT="${UPDATE_CHECK_FLATPAK_TIMEOUT:-30}"
-NOTIFY_EXPIRE_MS="${UPDATE_CHECK_NOTIFY_EXPIRE_MS:-15000}"
+NOTIFY_EXPIRE_MS="${UPDATE_CHECK_NOTIFY_EXPIRE_MS:-14000}"
 UPDATE_CHECK_NETWORK_TIMEOUT="${UPDATE_CHECK_NETWORK_TIMEOUT:-30}"
 UPDATE_CHECK_POPUP_TIMEOUT="${UPDATE_CHECK_POPUP_TIMEOUT:-5}"
 [[ "$UPDATE_CHECK_POPUP_TIMEOUT" =~ ^[0-9]+$ ]] || UPDATE_CHECK_POPUP_TIMEOUT=5
@@ -367,6 +367,30 @@ write_and_print_result() {
     esac
 }
 
+# Ask for the sudo password once, then keep sudo's cache fresh until
+# sudo_drop (or the caller exits), so the root steps never prompt again.
+# Sets have_root=1/0. Both are copied verbatim into the generated updater.
+sudo_once() {
+    have_root=0
+    command -v sudo >/dev/null 2>&1 || return 0
+    printf 'Some updates need root. '
+    sudo -v -p 'Password for %u: ' || return 0
+    have_root=1
+    # No trap (would replace the caller's EXIT trap): stops itself within a
+    # minute once the caller ($$) is gone. 9>&- = don't hold the run lock.
+    (while sleep 60 && kill -0 $$ 2>/dev/null; do sudo -n -v 2>/dev/null || exit 0; done) </dev/null >/dev/null 2>&1 9>&- &
+    sudo_keep=$!
+}
+
+# After the root steps: stop the refresher and forget the password, so the
+# non-root steps (incl. Zed's downloaded installer) can't get root silently.
+sudo_drop() {
+    [[ -n "${sudo_keep:-}" ]] && kill "$sudo_keep" 2>/dev/null
+    sudo_keep=""
+    (( have_root )) && sudo -k 2>/dev/null
+    have_root=0
+}
+
 build_updater_script() {
     local idx
 
@@ -380,6 +404,30 @@ build_updater_script() {
         printf 'echo "Applying updates..."\n'
         printf 'echo\n'
 
+        # Ask for the password once, up front, if any step needs root.
+        if (( ZEN_NEEDS_UPDATE == 1 || DNF_NEEDS_UPDATE == 1 )); then
+            printf '%s\n' "$(declare -f sudo_once sudo_drop)" 'sudo_once'
+        else
+            printf 'have_root=0\n'
+        fi
+
+        # Root steps first, then drop root before anything else runs.
+        if (( ZEN_NEEDS_UPDATE == 1 )); then
+            printf 'printf "\\n=== Updating Zen Browser ===\\n"\n'
+            printf 'if (( have_root )); then sudo %q --update || failed=1; else echo "No sudo; run manually: sudo %s --update"; failed=1; fi\n' \
+                "$APPS_ZEN" "$APPS_ZEN"
+        fi
+
+        if (( DNF_NEEDS_UPDATE == 1 )); then
+            printf 'printf "\\n=== Updating system packages (dnf) ===\\n"\n'
+            printf 'if (( have_root )); then sudo dnf update -y || failed=1; else echo "No sudo; run manually: sudo dnf update -y"; failed=1; fi\n'
+        fi
+
+        if (( ZEN_NEEDS_UPDATE == 1 || DNF_NEEDS_UPDATE == 1 )); then
+            printf 'sudo_drop\n'
+        fi
+
+
         for idx in "${AI_UPDATE_INDICES[@]}"; do
             printf 'printf "\\n=== Updating AppImage index %s ===\\n"\n' "$idx"
             printf '%q --update %q\n' "$APPS_APPIMAGES" "$idx"
@@ -389,19 +437,6 @@ build_updater_script() {
         if (( ZED_NEEDS_UPDATE == 1 )); then
             printf 'printf "\\n=== Updating Zed ===\\n"\n'
             printf '%q --update\n' "$APPS_ZED"
-            printf '(( $? == 0 )) || failed=1\n'
-        fi
-
-        if (( ZEN_NEEDS_UPDATE == 1 )); then
-            printf 'printf "\\n=== Updating Zen Browser ===\\n"\n'
-            printf 'if command -v sudo >/dev/null 2>&1; then sudo %q --update; else echo "sudo not found; run manually: sudo %s --update"; failed=1; fi\n' \
-                "$APPS_ZEN" "$APPS_ZEN"
-            printf '(( $? == 0 )) || failed=1\n'
-        fi
-
-        if (( DNF_NEEDS_UPDATE == 1 )); then
-            printf 'printf "\\n=== Updating system packages (dnf) ===\\n"\n'
-            printf 'if command -v sudo >/dev/null 2>&1; then sudo dnf update -y; else echo "sudo not found; run manually: sudo dnf update -y"; failed=1; fi\n'
             printf '(( $? == 0 )) || failed=1\n'
         fi
 
@@ -528,17 +563,32 @@ send_notification() {
         --hint=string:desktop-entry:system-update-check
         --icon="$NOTIFY_ICON"
         --urgency="$NOTIFY_URGENCY"
-        --expire-time="$NOTIFY_EXPIRE_MS"
     )
+    # "No updates": a short transient popup, not kept in the notification center.
+    [[ "$STATUS" == "ok" ]] && notify_args+=(-e)
 
     # Offer an action button only when updates are available and an updater
     # script has been prepared.
     if [[ "$STATUS" == "updates" && -x "$UPDATER_SCRIPT" ]]; then
+        # The button must also work from the notification center, so keep
+        # listening until it is clicked or dismissed: no --expire-time (with -w
+        # notify-send stops waiting when it passes; swaync's own timeout hides
+        # the popup) and no `timeout`. Detached so the checker still exits.
+        busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 || {
+            log "notification daemon not running"
+            return 1
+        }
         notify_args+=(-A "update=Update" -A "ok=OK")
+        (
+            action="$(notify-send -w "${notify_args[@]}" "$TITLE" "$BODY" 2>>"$LOG_FILE")" || exit 0
+            [[ "$action" == "update" ]] && launch_update_terminal
+        ) </dev/null >/dev/null 2>&1 9>&- &   # 9 = run lock, release it
+        disown
+        return 0
     fi
 
     rc=0
-    action="$(timeout 20 notify-send -w "${notify_args[@]}" "$TITLE" "$BODY" 2>>"$LOG_FILE")" || rc=$?
+    action="$(timeout 20 notify-send -w --expire-time="$NOTIFY_EXPIRE_MS" "${notify_args[@]}" "$TITLE" "$BODY" 2>>"$LOG_FILE")" || rc=$?
 
     if (( rc != 0 )); then
         log "notify-send failed (rc=$rc)"
@@ -1122,6 +1172,7 @@ set_icon_and_urgency() {
         ok)
             NOTIFY_ICON="$(icon_path ok)"
             NOTIFY_URGENCY="low"
+            NOTIFY_EXPIRE_MS="${UPDATE_CHECK_OK_NOTIFY_EXPIRE_MS:-1500}"
             ;;
         partial)
             NOTIFY_ICON="$(icon_path warning)"
@@ -1264,7 +1315,7 @@ if (( DAILY == 1 && FORCE == 0 )) && [[ "$MODE" == "check" ]]; then
         # Still notify so every login shows the checker ran. status.env is not
         # rewritten; the message comes from the saved result.
         STATUS="already-checked"
-        NOTIFY_EXPIRE_MS="${UPDATE_CHECK_DAILY_NOTIFY_EXPIRE_MS:-3000}"
+        NOTIFY_EXPIRE_MS="${UPDATE_CHECK_DAILY_NOTIFY_EXPIRE_MS:-2000}"
         set_icon_and_urgency
         build_messages
         (( NO_NOTIFY == 1 )) || send_notification || true
@@ -1424,6 +1475,37 @@ case "$MODE" in
 
         ok=0
         fail=0
+        have_root=0
+        if (( ZEN_NEEDS_UPDATE == 1 || DNF_NEEDS_UPDATE == 1 )); then
+            sudo_once
+        fi
+
+        # Root steps first, then drop root before anything else runs.
+        if (( ZEN_NEEDS_UPDATE == 1 )); then
+            printf '\n=== Updating Zen Browser ===\n'
+            if (( have_root == 0 )); then
+                printf 'No sudo. Run manually: sudo %s --update\n' "$APPS_ZEN"
+                fail=$((fail + 1))
+            elif sudo "$APPS_ZEN" --update; then
+                ok=$((ok + 1))
+            else
+                fail=$((fail + 1))
+            fi
+        fi
+
+        if (( DNF_NEEDS_UPDATE == 1 )); then
+            printf '\n=== Updating system packages (dnf) ===\n'
+            if (( have_root == 0 )); then
+                printf 'No sudo. Run manually: sudo dnf update -y\n'
+                fail=$((fail + 1))
+            elif sudo dnf update -y; then
+                ok=$((ok + 1))
+            else
+                fail=$((fail + 1))
+            fi
+        fi
+
+        sudo_drop
 
         for idx in "${AI_UPDATE_INDICES[@]}"; do
             printf '\n=== Updating AppImage index %s ===\n' "$idx"
@@ -1437,30 +1519,6 @@ case "$MODE" in
         if (( ZED_NEEDS_UPDATE == 1 )); then
             printf '\n=== Updating Zed ===\n'
             if "$APPS_ZED" --update; then
-                ok=$((ok + 1))
-            else
-                fail=$((fail + 1))
-            fi
-        fi
-
-        if (( ZEN_NEEDS_UPDATE == 1 )); then
-            printf '\n=== Updating Zen Browser ===\n'
-            if ! command -v sudo >/dev/null 2>&1; then
-                printf 'sudo is not available. Run manually: sudo %s --update\n' "$APPS_ZEN"
-                fail=$((fail + 1))
-            elif sudo "$APPS_ZEN" --update; then
-                ok=$((ok + 1))
-            else
-                fail=$((fail + 1))
-            fi
-        fi
-
-        if (( DNF_NEEDS_UPDATE == 1 )); then
-            printf '\n=== Updating system packages (dnf) ===\n'
-            if ! command -v sudo >/dev/null 2>&1; then
-                printf 'sudo is not available. Run manually: sudo dnf update -y\n'
-                fail=$((fail + 1))
-            elif sudo dnf update -y; then
                 ok=$((ok + 1))
             else
                 fail=$((fail + 1))
