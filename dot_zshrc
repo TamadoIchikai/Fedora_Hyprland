@@ -108,6 +108,8 @@ alias rms='trash-put'
 alias lg='lazygit'
 alias df='duf'
 alias n='nnn'
+# sshfss host:/dir ~/mnt - ConnectTimeout stops a dead host from hanging everything
+alias sshfss='sshfs -o reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,ConnectTimeout=10'
 
 mem() {
   ps -eo rss,comm |
