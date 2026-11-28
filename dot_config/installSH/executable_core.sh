@@ -16,7 +16,7 @@ dnf_install \
   gcc gcc-c++ make meson cmake ninja-build \
   vim neovim fastfetch \
   flatpak
-flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
 # --- Hyprland ecosystem ---
 copr_enable lionheartp/Hyprland

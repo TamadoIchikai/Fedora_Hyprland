@@ -51,8 +51,9 @@ copr_enable() {
     done
 }
 
-# flatpak_install app-id... - install from flathub (adds the remote if missing).
+# flatpak_install app-id... - install system-wide from flathub (adds the remote if missing).
+# --system: a user-level flathub remote too makes flatpak refuse to pick one.
 flatpak_install() {
-    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-    flatpak install -y --noninteractive flathub "$@"
+    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    flatpak install --system -y --noninteractive flathub "$@"
 }
