@@ -54,3 +54,21 @@ if [[ "$VERSIONLOCK" == "1" ]]; then
 fi
 
 Hyprland --version | head -n1
+
+# --- Swap Esc <-> CapsLock in the kernel (all keyboards) ---
+# Below Hyprland so games that read physical key codes (Heroic/GE-Proton) get
+# it too; hyprland.lua must not swap again (kb_options stays empty).
+sudo tee /etc/udev/hwdb.d/90-swap-esc-capslock.hwdb >/dev/null <<'HWDB'
+# Built-in laptop keyboard
+evdev:atkbd:*
+ KEYBOARD_KEY_3a=esc
+ KEYBOARD_KEY_01=capslock
+
+# USB and Bluetooth keyboards (HID usage codes)
+evdev:input:b0003*
+evdev:input:b0005*
+ KEYBOARD_KEY_70039=esc
+ KEYBOARD_KEY_70029=capslock
+HWDB
+sudo systemd-hwdb update
+sudo udevadm trigger --subsystem-match=input --action=change

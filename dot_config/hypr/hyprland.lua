@@ -243,7 +243,7 @@ hl.config({
         kb_layout          = "us",
         kb_variant         = "",
         kb_model           = "",
-        kb_options         = "caps:swapescape",
+        kb_options         = "", -- Esc<->CapsLock is swapped in the kernel (udev hwdb, installSH/core.sh)
         kb_rules           = "",
 
         follow_mouse       = 1,
@@ -603,6 +603,14 @@ hl.window_rule({
     name  = "xournalpp bookmark - manager",
     match = { class = "com.github.xournalpp.xournalpp", title = "Xournalpp - Bookmarks Manager" },
     size  = { 477, 326 },
+    move  = { "cursor_x-(window_w*0.2)", "cursor_y-(window_h*0.5)" },
+    float = true
+})
+
+hl.window_rule({
+    name  = "xournalpp bookmark - drawn",
+    match = { class = "com.github.xournalpp.xournalpp", title = "Xournalpp - Drawn Bookmarks" },
+    size  = { 760, 420 },
     move  = { "cursor_x-(window_w*0.2)", "cursor_y-(window_h*0.5)" },
     float = true
 })
