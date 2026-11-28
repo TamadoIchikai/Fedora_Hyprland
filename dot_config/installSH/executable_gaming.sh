@@ -155,7 +155,12 @@ configure_heroic() {
             winePrefix:           ($prefixes + "/shared"),
             defaultSteamPath:     "",
             analyticsOptIn:       false
-        }' "$cfg" > "$cfg.tmp" && mv -- "$cfg.tmp" "$cfg"
+        }
+        # Queue 1 frame instead of DXVK'"'"'s default 3: less input lag (each frame ~16 ms at 60 fps).
+        | .defaultSettings.enviromentOptions =
+            ([(.defaultSettings.enviromentOptions // [])[] | select(.key != "DXVK_CONFIG")]
+             + [{key: "DXVK_CONFIG", value: "dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1"}])
+        ' "$cfg" > "$cfg.tmp" && mv -- "$cfg.tmp" "$cfg"
 
     # Old default (~/Games/Heroic) got created inside the app dir; drop it if empty.
     rmdir -- "$data/Configs/Games/Heroic" "$data/Configs/Games" 2>/dev/null || true
