@@ -40,7 +40,7 @@
       },
       "default_config_options": {
         "agent": "default",
-        "mode": "auto",
+        "mode": "plan",
         "model": "opus"
       },
       "type": "registry"
