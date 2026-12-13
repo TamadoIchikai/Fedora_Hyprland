@@ -152,3 +152,7 @@ export PATH="$PATH:$RESTIC_SOURCE_BASE/Robotics/SCARA_Robot/STM32/arm-gnu-toolch
 if [[ -n "${XDG_CURRENT_DESKTOP:-}${HYPRLAND_INSTANCE_SIGNATURE:-}${NIRI_SOCKET:-}${MANGO_INSTANCE_SIGNATURE:-}" ]]; then
     [ -r "$HOME/.config/abstractions/wm.sh" ] && source "$HOME/.config/abstractions/wm.sh"
 fi
+
+# Blank line between prompts but not at startup (p10k ADD_NEWLINE=false in ~/.p10k.zsh)
+_newline_after_first() { (( ${+_first_prompt_done} )) && print; typeset -g _first_prompt_done=1 }
+precmd_functions+=(_newline_after_first)
