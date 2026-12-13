@@ -41,7 +41,7 @@ APPS=(
     "ahrm/sioyek|sioyek-release-linux\.zip$|Sioyek|$HOME/Downloads/Studies/Sioyek"
     "imputnet/helium-linux|x86_64\.AppImage$|Helium|$HOME/Downloads/Systems/Helium"
     "benapetr/TuxManager|x86_64\.AppImage$|TuxManager|$HOME/Downloads/Systems/TuxManager|unpack-system-qt"
-    "FreeCAD/FreeCAD|Linux-x86_64\.AppImage$|FreeCAD|$HOME/Downloads/Studies/FreeCAD||26.3rc2"
+    "FreeCAD/FreeCAD|Linux-x86_64\.AppImage$|FreeCAD|$HOME/Downloads/Studies/FreeCAD"
 )
 
 # Define Desktop configurations strictly matching the APPS array indices above.
@@ -225,6 +225,10 @@ get_github_version() {
     cut -f1 <<< "$info"
 }
 
+# Dotted version plus an optional pre-release suffix (26.3rc3, 1.2.0-beta2), so a
+# release candidate is never mistaken for the final release of the same number.
+VERSION_RE='([0-9]+([.][0-9]+)+([-_.]?(rc|beta|alpha)[.]?[0-9]*)?)'
+
 normalize_version() {
     local version="$1"
 
@@ -237,7 +241,7 @@ normalize_version() {
     version="${version#Version_}"
 
     # Keep only the version-looking part when possible.
-    if [[ "$version" =~ ([0-9]+([.][0-9]+)+) ]]; then
+    if [[ "$version" =~ $VERSION_RE ]]; then
         echo "${BASH_REMATCH[1]}"
     else
         echo "$version"
@@ -253,7 +257,7 @@ get_local_appimage_version() {
 
     # First try the filename. This is reliable for apps such as
     # Obsidian where the AppImage name contains the release version.
-    if [[ "$filename" =~ ([0-9]+([.][0-9]+)+) ]]; then
+    if [[ "$filename" =~ $VERSION_RE ]]; then
         version="${BASH_REMATCH[1]}"
     fi
 
@@ -289,10 +293,21 @@ version_is_newer() {
 
     [[ -n "$latest" ]] || return 1
     [[ -z "$current" ]] && return 0
+    [[ "$current" == "$latest" ]] && return 1
+
+    local cur_base lat_base cur_pre lat_pre
+    cur_base="${current%%[!0-9.]*}"; cur_pre="${current#"$cur_base"}"; cur_base="${cur_base%.}"
+    lat_base="${latest%%[!0-9.]*}";  lat_pre="${latest#"$lat_base"}";  lat_base="${lat_base%.}"
+
+    # Same number: the final release beats any pre-release (sort -V alone ranks 26.3rc3 above 26.3).
+    if [[ "$cur_base" == "$lat_base" ]]; then
+        [[ -z "$lat_pre" ]] && return 0
+        [[ -z "$cur_pre" ]] && return 1
+        cur_base="$cur_pre"; lat_base="$lat_pre"    # rc2 vs rc3
+    fi
 
     # sort -V handles normal dotted versions such as 1.10.0 > 1.9.12.
-    [[ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)" == "$latest" \
-        && "$current" != "$latest" ]]
+    [[ "$(printf '%s\n' "$cur_base" "$lat_base" | sort -V | tail -n 1)" == "$lat_base" ]]
 }
 
 check_app() {
