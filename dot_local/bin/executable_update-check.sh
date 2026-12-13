@@ -414,7 +414,7 @@ build_updater_script() {
         # Root steps first, then drop root before anything else runs.
         if (( ZEN_NEEDS_UPDATE == 1 )); then
             printf 'printf "\\n=== Updating Zen Browser ===\\n"\n'
-            printf 'if (( have_root )); then sudo %q --update || failed=1; else echo "No sudo; run manually: sudo %s --update"; failed=1; fi\n' \
+            printf 'if (( have_root )); then sudo %q --update -y || failed=1; else echo "No sudo; run manually: sudo %s --update"; failed=1; fi\n' \
                 "$APPS_ZEN" "$APPS_ZEN"
         fi
 
@@ -1486,7 +1486,7 @@ case "$MODE" in
             if (( have_root == 0 )); then
                 printf 'No sudo. Run manually: sudo %s --update\n' "$APPS_ZEN"
                 fail=$((fail + 1))
-            elif sudo "$APPS_ZEN" --update; then
+            elif sudo "$APPS_ZEN" --update -y; then
                 ok=$((ok + 1))
             else
                 fail=$((fail + 1))
