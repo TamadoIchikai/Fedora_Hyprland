@@ -268,7 +268,11 @@
   {
     "context": "Terminal",
     "bindings": {
-      "ctrl-n": "workspace::NewTerminal"
+      "ctrl-n": "workspace::NewTerminal",
+      "ctrl-f": [
+        "terminal::SendKeystroke",
+        "ctrl-f"
+      ]
     }
   },
   {
@@ -456,6 +460,30 @@
     "context": "Editor && jupyter",
     "unbind": {
       "ctrl-alt-enter": "repl::RunInPlace"
+    }
+  },
+  {
+    "context": "AcpThread",
+    "bindings": {
+      "ctrl-alt-shift-k": "agent::ScrollOutputToPreviousMessage"
+    }
+  },
+  {
+    "context": "AcpThread",
+    "unbind": {
+      "ctrl-alt-shift-pageup": "agent::ScrollOutputToPreviousMessage"
+    }
+  },
+  {
+    "context": "AcpThread",
+    "bindings": {
+      "ctrl-alt-shift-j": "agent::ScrollOutputToNextMessage"
+    }
+  },
+  {
+    "context": "AcpThread",
+    "unbind": {
+      "ctrl-alt-shift-pagedown": "agent::ScrollOutputToNextMessage"
     }
   }
 ]

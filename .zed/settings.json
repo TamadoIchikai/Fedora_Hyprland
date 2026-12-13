@@ -39,6 +39,7 @@
         "model": ["opus"]
       },
       "default_config_options": {
+        "effort": "medium",
         "agent": "default",
         "mode": "plan",
         "model": "opus"
@@ -96,6 +97,7 @@
   },
 
   "agent": {
+    "notify_when_agent_waiting": "primary_screen",
     "default_width": 500.0,
     "flexible": false,
     "dock": "right",
