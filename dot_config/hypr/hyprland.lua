@@ -8,8 +8,8 @@ local external_output     = "HDMI-A-1"
 local laptop_mode         = "1920x1080@60.1"
 local external_mode       = "1920x1080@60.0"
 
-local laptop_pos          = "0x0"
-local external_pos_extend = "1920x0"
+local laptop_pos          = "1920x0"
+local external_pos_extend = "0x0"
 
 local laptop_scale        = 1
 local external_scale      = 1
@@ -442,6 +442,30 @@ hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind(mainMod .. " + mouse:274", hl.dsp.window.close())
+
+-- Zen: Ctrl+J / Ctrl+K = next / previous tab (Ctrl+PageDown / PageUp). Zen's shortcut file can't
+-- hold these (no next-tab shortcut to rebind), so Hyprland translates them, like Karabiner on the Mac.
+-- Other apps get their Ctrl+J / Ctrl+K passed through unchanged; send_shortcut skips binds, so no loop.
+local function zenKey(key, zenKeyName)
+    hl.bind("CTRL + " .. key, function()
+        local w = hl.get_active_window()
+        local zen = w and w.class == "zen"
+        hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = zen and zenKeyName or key }))
+    end, { repeating = true })
+end
+zenKey("J", "Page_Down")
+zenKey("K", "Page_Up")
+
+-- Thunar: Ctrl+E renames like F2 (as on the Mac). Thunar keeps one shortcut per action and F2 stays,
+-- so Hyprland translates; other apps get Ctrl+E unchanged (send_shortcut skips binds, no loop).
+hl.bind("CTRL + E", function()
+    local w = hl.get_active_window()
+    if w and w.class and w.class:lower():find("thunar", 1, true) then
+        hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "F2" }))
+    else
+        hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = "E" }))
+    end
+end)
 
 -- Laptop multimedia keys for volume and LCD brightness
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"),
