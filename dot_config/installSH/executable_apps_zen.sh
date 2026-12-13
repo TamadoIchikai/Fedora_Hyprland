@@ -12,12 +12,13 @@ GITHUB_TOKEN="$(installsh_github_token 2>/dev/null || true)"
 export GITHUB_TOKEN
 
 usage() {
-    echo "Usage: sudo $0 --install | --update | --uninstall | --setup-ssd"
+    echo "Usage: sudo $0 --install | --update [-y] | --uninstall | --setup-ssd"
     echo "       $0 --check | --register"
     echo ""
     echo "Options:"
     echo "  --install      Install Zen Browser + put its profile/cache on the SSD (root)"
     echo "  --update       Check for and install an update (root)"
+    echo "  -y, --yes      With --update: install without asking for confirmation"
     echo "  --uninstall    Remove Zen Browser and its update-check flag (root)"
     echo "  --setup-ssd    Move/link the Zen profile + cache to ${ZEN_SSD_BASE:-/var/home}/<user> (root, re-runnable)"
     echo "  --check        Print current/latest version without changing anything"
@@ -48,6 +49,22 @@ case "$1" in
         ;;
 esac
 
+ASSUME_YES=0
+for arg in "${@:2}"; do
+    case "$arg" in
+        -y|--yes) ASSUME_YES=1 ;;
+        *)
+            echo "❌ Invalid flag: $arg"
+            echo "👉 Run: $0 --help"
+            exit 1
+            ;;
+    esac
+done
+if (( ASSUME_YES )) && [[ "$MODE" != "update" ]]; then
+    echo "❌ -y only applies to --update." >&2
+    exit 1
+fi
+
 if [[ "$MODE" == "help" ]]; then
     usage
     exit 0
@@ -70,12 +87,6 @@ BIN_PATH="$INSTALL_DIR/zen"
 ICON_PATH="$INSTALL_DIR/browser/chrome/icons/default/default64.png"
 REPO="zen-browser/desktop"
 PATTERN="linux-x86_64\\.tar\\.xz$"
-
-# Install-level Config Backup Variables (For Updates)
-INPUT_PREFIX="/mnt/sda2"
-INPUT_BROWSER="AA_Zen"
-INPUT_INSTALL="${INPUT_PREFIX}/Customization/AA_Browsers/${INPUT_BROWSER}/installation folder"
-INIT_OUTPUT_INSTALL="/opt/zen"
 
 # Profile/cache location on the root SSD. ~/.config/zen and ~/.cache/zen become
 # symlinks to $ZEN_SSD_BASE/<user>/zen-config and .../zen-cache. Fedora's SELinux
@@ -411,8 +422,7 @@ if [[ "$MODE" == "uninstall" ]]; then
     echo "  - $INSTALL_DIR    (browser binaries + icon files)"
     echo "  - $GLOBAL_BIN     (launcher binary)"
     echo "  - $DESKTOP_FILE   (desktop entry)"
-    echo "Your browser profile, downloads, and input files under '$INPUT_INSTALL'"
-    echo "will NOT be touched. This includes the SSD profile/cache in"
+    echo "Your browser profile and downloads will NOT be touched. This includes the SSD profile/cache in"
     echo "'$ZEN_SSD_BASE/<user>/zen-config' and 'zen-cache' (and their ~/.config/zen, ~/.cache/zen links)."
     echo ""
 
@@ -522,7 +532,11 @@ if [[ "$MODE" == "update" ]]; then
 
     echo "🚀 Update available! ($CURRENT_VERSION -> $LATEST_VERSION)"
 
-    read -r -p "❓ Do you want to download and install this update? [y/N] " response
+    if (( ASSUME_YES )); then
+        response="y"
+    else
+        read -r -p "❓ Do you want to download and install this update? [y/N] " response
+    fi
     if [[ ! "$response" =~ ^[Yy]([Ee][Ss])?$ ]]; then
         echo "❌ Update cancelled by user."
         exit 0
@@ -585,54 +599,6 @@ if [[ "$MODE" == "install" ]]; then
 else
     echo ""
     echo "✅ Update to $LATEST_VERSION complete!"
-    echo ""
-    echo "========================================"
-    echo "    Restoring Install Configurations    "
-    echo "========================================"
-    
-    OUTPUT_INSTALL=""
-    echo "🔍 Searching for actual Install Dir inside $INIT_OUTPUT_INSTALL..."
-
-    if [[ -d "$INIT_OUTPUT_INSTALL" ]]; then
-        while IFS= read -r possible_zen; do
-            candidate_dir="$(dirname "$possible_zen")"
-            if [[ -f "$candidate_dir/zen" && -f "$candidate_dir/zen-bin" && -d "$candidate_dir/defaults" ]]; then
-                OUTPUT_INSTALL="$candidate_dir"
-                break
-            fi
-        done < <(find "$INIT_OUTPUT_INSTALL" -type f -name "zen" 2>/dev/null)
-    fi
-
-    if [[ -n "$OUTPUT_INSTALL" ]]; then
-        echo "✅ Found OUTPUT_INSTALL: $OUTPUT_INSTALL"
-        read -p "❓ Restore install configs to this directory? [y/N]: " confirm_inst
-        
-        if [[ "$confirm_inst" =~ ^[Yy]$ ]]; then
-            copy_install_file() {
-                local src_file="$1"
-                local dest_dir="$2"
-                
-                if [[ -f "$src_file" ]]; then
-                    if [[ ! -d "$dest_dir" ]]; then
-                        echo "  -> ❌ Skipped $(basename "$src_file"): Destination folder $dest_dir does not exist!"
-                        return
-                    fi
-                    cp "$src_file" "$dest_dir/"
-                    echo "  -> Copied $(basename "$src_file") to $dest_dir"
-                else
-                    echo "  -> ⚠️ Skipped $(basename "$src_file") (Not found in INPUT_INSTALL)"
-                fi
-            }
-
-            copy_install_file "$INPUT_INSTALL/config.js" "$OUTPUT_INSTALL"
-            copy_install_file "$INPUT_INSTALL/config-prefs.js" "$OUTPUT_INSTALL/defaults/pref"
-            echo "✅ Install configurations successfully restored!"
-        else
-            echo "⏭️  Skipping OUTPUT_INSTALL copy."
-        fi
-    else
-        echo "❌ OUTPUT_INSTALL not found in $INIT_OUTPUT_INSTALL. Skipping config restore."
-    fi
 fi
 
 # Keep update-check's flag in sync with the installed version.
